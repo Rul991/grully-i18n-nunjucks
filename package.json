@@ -1,0 +1,40 @@
+{
+  "name": "@grully/i18n-nunjucks",
+  "module": "dist/index.js",
+  "version": "1.0.0",
+  "types": "dist/index.d.ts",
+  "type": "module",
+  "keywords": [
+    "grully",
+    "grammy",
+    "telegram-bot",
+    "i18n",
+    "nunjucks"
+  ],
+  "files": [
+    "dist/**/*"
+  ],
+  "description": "Nunjucks plugin for @grully/i18n",
+  "devDependencies": {
+    "@types/bun": "^1.3.13",
+    "@types/nunjucks": "^3.2.6",
+    "bun-dts": "^0.1.70"
+  },
+  "peerDependencies": {
+    "@grully/i18n": "^1.0.2"
+  },
+  "dependencies": {
+    "nunjucks": "^3.2.4"
+  },
+  "scripts": {
+    "build": "bun run src/lib/build.ts",
+    "prepublish": "bun run build"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Rul991/grully-i18n-nunjucks.git"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
