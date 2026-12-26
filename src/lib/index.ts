@@ -1,5 +1,6 @@
 import { type GrullyI18nPlugin, type GrullyI18nVars } from '@grully/i18n'
-import { configure, Environment, type ConfigureOptions, type Extension } from 'nunjucks'
+import nunjucks, { type ConfigureOptions, type Environment, type Extension } from 'nunjucks'
+import path from 'node:path'
 
 export type GrullyI18nNunjucksOptions = ConfigureOptions & {
     filters?: Record<string, (...args: any[]) => any>
@@ -7,22 +8,38 @@ export type GrullyI18nNunjucksOptions = ConfigureOptions & {
     extensions?: Record<string, Extension>
 }
 
-type GrullyI18nNunjucksPlugin = GrullyI18nPlugin & {
+export type GrullyI18nNunjucksPlugin = GrullyI18nPlugin & {
     env: Environment
+    options: GrullyI18nNunjucksOptions
+}
+
+const toTemplatePath = (filePath: string, rootFolder: string) => {
+    const relativePath = path.relative(
+        path.resolve(rootFolder),
+        path.resolve(filePath)
+    )
+
+    return relativePath.split(path.sep).join('/')
 }
 
 /**
  * Creates a Grully i18n plugin that uses Nunjucks templates for translation files
  */
-const i18nNjk = (options?: GrullyI18nNunjucksOptions): GrullyI18nPlugin => {
-    const createEnv = (rootFolder: string) => {
-        const filters = options?.filters ?? {}
-        const globals = options?.globals ?? {}
-        const extensions = options?.extensions ?? {}
+const i18nNjk = (options: GrullyI18nNunjucksOptions = {}): GrullyI18nNunjucksPlugin => {
+    const createEnv = (rootFolder: string, needCache: boolean) => {
+        const {
+            filters = {},
+            globals = {},
+            extensions = {},
+            ...configureOptions
+        } = options
 
-        const env = configure(
-            rootFolder,
-            options
+        const env = nunjucks.configure(
+            path.resolve(rootFolder),
+            {
+                noCache: !needCache,
+                ...configureOptions
+            }
         )
 
         for (const key in filters) {
@@ -41,33 +58,41 @@ const i18nNjk = (options?: GrullyI18nNunjucksOptions): GrullyI18nPlugin => {
     }
 
     const plugin: GrullyI18nNunjucksPlugin = {
-        env: new Environment(),
+        env: new nunjucks.Environment(),
+        options,
         extension: 'njk',
-        init(options) {
+        init(initOptions) {
             const {
-                rootFolder
-            } = options
+                rootFolder,
+                needCache
+            } = initOptions
 
-            plugin.env = createEnv(rootFolder)
+            plugin.env = createEnv(rootFolder, needCache)
         },
         render(options) {
             const {
                 vars = {},
-                key
+                path: filePath,
+                rootFolder
             } = options
 
-            const path = `${key}.${plugin.extension}`
+            const templatePath = toTemplatePath(filePath, rootFolder)
 
             return plugin.env.render(
-                path,
+                templatePath,
                 vars
             )
         },
         compile(options) {
-            return vars => plugin.render({
-                ...options,
-                vars
-            })
+            const {
+                path: filePath,
+                rootFolder
+            } = options
+
+            const templatePath = toTemplatePath(filePath, rootFolder)
+            const template = plugin.env.getTemplate(templatePath)
+
+            return vars => template.render(vars ?? {})
         },
     }
 
